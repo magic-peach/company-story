@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest'
+import { readDate, readFinancialYear } from '../src/data/read.ts'
+import { find, statusOf, storyOf, yearsOf } from './helpers.ts'
+
+const base = () => yearsOf({ 2018: 100, 2019: 120, 2020: 140, 2021: 160 })
+const loan = (id: string, form: string, filed: string, lender = 'Bank A') => ({ id, form, filed, lender, amount_inr: 500000 })
+
+it('finds nothing in a clean file', () => {
+  const story = storyOf(base())
+  expect([story.ask, story.tidied, story.notes, story.setAside]).toEqual([[], [], [], []])
+})
+
+describe('dates', () => {
+  it.each([
+    ['2019-10-29', 'standard', '2019-10-29'],
+    ['29/10/2019', 'reformatted', '2019-10-29'],
+    ['10/29/2019', 'reformatted', '2019-10-29'],
+    ['05/05/2019', 'reformatted', '2019-05-05'],
+    ['04/05/2019', 'ambiguous', '2019-05-04'],
+    ['2019-02-30', 'unreadable', null],
+    ['soon', 'unreadable', null],
+    [undefined, 'unreadable', null],
+  ])('reads %s as %s', (text, kind, iso) => expect(readDate(text)).toMatchObject({ kind, iso }))
+
+  it('asks about dates it cannot be sure of, and tidies those it can', () => {
+    const rows = base()
+    rows[1]!.filed = '04/05/2020'
+    rows[3]!.filed = 'soon'
+    rows[5]!.filed = '20/11/2021'
+    const story = storyOf(rows)
+    expect(story.ask.map((f) => f.rule)).toEqual(['date-unclear', 'date-unclear'])
+    expect(story.tidied.map((f) => f.rule)).toEqual(['date-format'])
+  })
+
+  it('reads financial years across a century', () => {
+    expect(['1999-00', '2016-2017', '2016-18', 2016].map(readFinancialYear)).toEqual([1999, 2016, null, null])
+  })
+})
+
+describe('duplicates', () => {
+  it('counts a copy once, even if its date is written differently', () => {
+    const rows = base()
+    const story = storyOf([...rows, { ...rows[0], filed: '20/10/2019' }])
+    expect(find(story, 'duplicate')).toHaveLength(1)
+    expect(story.ask).toEqual([])
+    expect(story.filings).toHaveLength(rows.length + 1)
+  })
+
+  it('asks when one ID has different contents', () => {
+    const rows = base()
+    const story = storyOf([...rows, { ...rows[1], shareholders: 9 }])
+    expect(story.ask.map((f) => f.rule)).toEqual(['same-id'])
+  })
+})
+
+describe('more than one set of accounts', () => {
+  const second = { id: 'R1', form: 'Accounts', filed: '2020-12-15', financial_year: '2019-20', unit: 'lakhs', revenue: 130, profit: 9 }
+
+  it('uses a later set marked revised and shows both', () => {
+    const story = storyOf([...base(), { ...second, note: 'Revised' }])
+    expect(story.years[1]!.figures!.filedRevenue).toBe('₹130 lakh')
+    expect(find(story, 'revised-accounts')[0]!.filed).toMatch(/₹120 lakh.*₹130 lakh/)
+    expect(statusOf(story)[2019]).toBe('filed')
+  })
+
+  it.each([
+    ['unmarked', {}],
+    ['marked revised but dated earlier', { note: 'Revised', filed: '2020-05-01' }],
+    ['marked revised but undated', { note: 'Revised', filed: null }],
+  ])('does not treat a second set as final when it is %s', (_, change) => {
+    const story = storyOf([...base(), { ...second, ...change }])
+    expect(statusOf(story)[2019]).toBe('unclear')
+    expect(find(story, 'revised-accounts')[0]!.question).toMatch(/Which/)
+  })
+})
+
+describe('missing years', () => {
+  it('reports the gap and compares nothing across it', () => {
+    const story = storyOf(yearsOf({ 2018: 100, 2020: 140 }))
+    expect(find(story, 'missing-accounts')[0]!.years).toEqual([2019])
+    expect(story.years[2]!.revenueChange).toBeNull()
+  })
+
+  it('counts years back to incorporation, allowing a long first year', () => {
+    const formed = (filed: string) => storyOf([{ id: 'I1', form: 'Incorporation', filed }, ...yearsOf({ 2018: 5, 2019: 6 })])
+    expect(find(formed('2016-06-01'), 'missing-accounts')[0]!.years).toEqual([2016, 2017])
+    expect(find(formed('2018-02-01'), 'missing-accounts')).toEqual([])
+  })
+})
+
+describe('event order', () => {
+  it('flags a loan repaid before it was registered', () => {
+    const story = storyOf([...base(), loan('L1', 'Loan registered', '2021-01-01'), loan('L2', 'Loan repaid', '2020-01-01')])
+    expect(find(story, 'event-order')).toHaveLength(1)
+    expect(story.years.flatMap((y) => y.events).filter((e) => e.flagged)).toHaveLength(2)
+  })
+
+  it.each([
+    ['in order', [loan('L1', 'Loan registered', '2020-01-01'), loan('L2', 'Loan repaid', '2021-01-01')], 0],
+    ['repaid with a later second loan', [loan('L1', 'Loan registered', '2019-01-01'), loan('L2', 'Loan repaid', '2020-01-01'), loan('L3', 'Loan registered', '2021-01-01')], 0],
+    ['registered on an unreadable date', [loan('L1', 'Loan registered', '?'), loan('L2', 'Loan repaid', '2020-01-01')], 0],
+    ['from a lender never seen', [loan('L1', 'Loan registered', '2019-01-01'), loan('L2', 'Loan repaid', '2020-01-01', 'Bank B')], 1],
+  ])('handles a loan %s', (_, loans, count) =>
+    expect(find(storyOf([...base(), ...loans]), 'event-order')).toHaveLength(count))
+
+  const inIdOrder = (repaid: string, id = 'A35') => [
+    ...base().map((row, i) => ({ ...row, id: `A${(i + 1) * 10}` })),
+    loan('A45', 'Loan registered', '2020-12-01'),
+    { ...loan(id, 'Loan repaid', repaid) },
+  ]
+  const why = (rows: unknown[]) => find(storyOf(rows), 'event-order')[0]!.why
+
+  it('suggests a mistyped year only when the ID leaves one possibility', () => {
+    // A75 sits between A70 (2022-10-20) and A80 (2022-11-20).
+    expect(why(inIdOrder('2019-11-01', 'A75'))).toMatch(/2022 may have been mistyped as 2019\. That is only a possibility/)
+    expect(why(inIdOrder('2019-06-01', 'A75'))).not.toMatch(/mistyped/)
+  })
+
+  it('suggests nothing when IDs are not in date order', () => {
+    const rows = inIdOrder('2019-11-01', 'A75').map((row, i) => (i < 8 ? { ...row, id: `A${(8 - i) * 10}` } : row))
+    expect(why(rows)).toBe("A loan can't be repaid before it starts.")
+  })
+
+  it('flags filings dated before the company or before the year ended', () => {
+    const rows = [{ id: 'I1', form: 'Incorporation', filed: '2018-05-01' }, loan('L1', 'Loan registered', '2017-01-01'), ...base()]
+    rows[2]!.filed = '2019-02-01'
+    expect(find(storyOf(rows), 'event-order')).toHaveLength(2)
+  })
+})
+
+it('describes unusual filing times without calling them late', () => {
+  const rows = base()
+  rows[2]!.filed = '2021-01-12'
+  const story = storyOf(rows)
+  expect(find(story, 'filing-time')[0]!.title).toMatch(/later in the year than the others/)
+  expect(story.ask).toEqual([])
+  expect(JSON.stringify(story.notes)).not.toMatch(/\blate\b|overdue/)
+})
