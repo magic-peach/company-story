@@ -23,7 +23,7 @@ export function detectDuplicates(filings: Filing[]): { kept: Filing[]; findings:
         severity: 3,
         years: first.year === null ? [] : [first.year],
         filingIds: [first.id],
-        title: `${first.id} appears ${plural(copies.length, 'time')}`,
+        title: `${first.id} appears ${copies.length === 2 ? 'twice' : `${copies.length} times`}`,
         filed: `${plural(copies.length, 'copy', 'copies')} of the same ${first.form} filing${dates.length > 1 ? `, dated ${dates.join(' and ')}` : ''}.`,
         why: dates.length > 1 ? 'Only the way the date is written differs.' : 'The copies are identical.',
         handled: 'Counted once. Every copy is still in the filings list.',

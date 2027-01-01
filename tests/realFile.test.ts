@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { readStory } from '../src/data/pipeline.ts'
+import { filedFields } from '../src/format/filing.ts'
 import { statusOf } from './helpers.ts'
 
 const text = readFileSync('filings.json', 'utf8')
@@ -16,6 +17,25 @@ it('separates real doubts from tidying up', () => {
   expect(story.notes.map((f) => f.rule)).toEqual(['filing-time', 'part-year'])
 })
 
+it("doesn't describe the growth as unbroken", () => {
+  expect(story.sentences).toEqual([
+    'Revenue was ₹18.4 lakh in 2016-17 and ₹11.25 crore in 2024-25.',
+    'Revenue fell in 2019-20. There are no accounts for 2020-21. The 2023-24 figures are in doubt.',
+    'It made a profit of ₹1.02 crore in 2024-25, after losses in 2016-17 and 2019-20.',
+    'The filings leave 5 questions to ask the company.',
+  ])
+})
+
+it('writes money one way, and keeps exact values and units in the filing details', () => {
+  expect(story.years.map((y) => y.figures?.revenue)).toEqual([
+    '₹18.4 lakh', '₹96.4 lakh', '₹2.15 crore', '₹1.98 crore', undefined, '₹4.13 crore', '₹6.38 crore', '₹8.91 lakh', '₹11.25 crore',
+  ])
+  const details = (id: string) => filedFields(story.filings.find((f) => f.id === id)!)
+  expect(details('S1266')).toContainEqual({ label: 'Revenue', value: '1,124.6' })
+  expect(details('S1266')).toContainEqual({ label: 'Unit', value: 'lakhs' })
+  expect(details('S1014')).toContainEqual({ label: 'Profit', value: '-3,10,000' })
+})
+
 it('gives every year the right status', () => {
   expect(statusOf(story)).toEqual({
     2016: 'filed', 2017: 'filed', 2018: 'filed', 2019: 'filed', 2020: 'missing',
@@ -25,7 +45,7 @@ it('gives every year the right status', () => {
 
 it('shows the likely value beside the filed one, with no growth into or out of it', () => {
   const [year, next] = story.years.slice(-2)
-  expect(year!.figures).toMatchObject({ filedRevenue: '₹8.91 lakh', revenueInr: 891_000, likelyRevenueInr: 89_100_000 })
+  expect(year!.figures).toMatchObject({ revenue: '₹8.91 lakh', profit: '₹0.77 lakh', likely: { revenue: '₹8.91 crore', profit: '₹77 lakh' } })
   expect([year!.revenueChange, year!.profitChange, next!.revenueChange, next!.profitChange]).toEqual([null, null, null, null])
 })
 

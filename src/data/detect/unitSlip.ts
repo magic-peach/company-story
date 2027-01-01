@@ -115,15 +115,16 @@ function findLikely(points: Point[], trusted: Set<Point>) {
 
 const timesApart = (a: number, b: number) => Math.max(a, b) / Math.min(a, b)
 const inUnit = (p: Point, unit: Unit) => toInr(p.accounts.chosen.accounts!.revenue.filed, unit)
-const filedRevenue = (p: Point) => {
-  const { revenue, unit } = p.accounts.chosen.accounts!
-  return formatFiled(revenue.filed, unit)
+
+function filedFigures(p: Point): string {
+  const { unit, revenue, profit } = p.accounts.chosen.accounts!
+  return `${yearLabel(p.year)}: revenue ${formatFiled(revenue.filed, unit)}, ${profit.filed < 0 ? '' : 'profit '}${formatFiled(profit.filed, unit)}`
 }
 
 function likelyFinding(run: Point[], before: Point, after: Point, unit: Unit): Finding {
   const years = run.map((p) => p.year)
   const label = yearRanges(years)
-  const likelyValues = run.map((p) => formatFiled(p.accounts.chosen.accounts!.revenue.filed, unit)).join(' and ')
+  const likelyValues = run.map((p) => formatInr(inUnit(p, unit))).join(' and ')
   return {
     rule: 'unit-slip',
     group: 'ask',
@@ -131,7 +132,7 @@ function likelyFinding(run: Point[], before: Point, after: Point, unit: Unit): F
     years,
     filingIds: run.map((p) => p.accounts.chosen.id),
     title: `The unit for ${label} looks wrong`,
-    filed: `Revenue of ${run.map(filedRevenue).join(' and ')}.`,
+    filed: `${run.map(filedFigures).join('. ')}.`,
     why: `Revenue was ${formatInr(before.revenue)} in ${yearLabel(before.year)} and ${formatInr(after.revenue)} in ${yearLabel(after.year)}. In ${unit}, ${label} would fit between them.`,
     handled: `Kept the filed value and showed ${likelyValues} as the likely one. Left ${label} out of growth figures.`,
     question: `Should the ${label} accounts be in ${unit}?`,

@@ -15,7 +15,7 @@ export function detectMixedUnits(filings: Filing[]): Finding[] {
       title: 'Accounts are filed in different units',
       filed: `The accounts use ${joinWords(units)}.`,
       why: "The numbers can't be compared until they share a unit.",
-      handled: 'Converted to rupees to compare them. The filed figures stay visible.',
+      handled: 'Converted to rupees to compare them. The exact filed figures are under All filings.',
       question: null,
     },
   ]

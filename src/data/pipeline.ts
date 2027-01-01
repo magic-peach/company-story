@@ -19,7 +19,7 @@ export function readStory(text: string): Result<Story> {
   const valid = validate(parsed.value)
   if (!valid.ok) return valid
 
-  const { company, setAside } = valid.value
+  const { company, note, setAside } = valid.value
   const filings = clean(valid.value)
   const { kept, findings: duplicates } = detectDuplicates(filings)
   const { accounts, findings: revisions } = chooseAccounts(kept)
@@ -28,6 +28,7 @@ export function readStory(text: string): Result<Story> {
     ok: true,
     value: summarise({
       company,
+      note,
       filings,
       kept,
       accounts,

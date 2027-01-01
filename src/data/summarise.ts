@@ -1,5 +1,5 @@
 import { financialYearOf, joinWords, plural, yearLabel, yearRanges } from '../format/dates.ts'
-import { formatFiled, formatInr } from '../format/rupees.ts'
+import { formatFiled, formatInr, formatProfit } from '../format/rupees.ts'
 import { readText } from './read.ts'
 import type {
   Filing, Finding, SetAside, Story, StoryEvent, StoryYear, YearAccounts, YearDoubt, YearFigures, YearStatus,
@@ -7,6 +7,7 @@ import type {
 
 export interface Analysis {
   company: string | null
+  note: string | null
   filings: Filing[]
   kept: Filing[]
   accounts: YearAccounts[]
@@ -55,7 +56,8 @@ export function summarise(a: Analysis): Story {
   const trusted = a.accounts.filter((x) => statuses.get(x.year) === 'filed')
   return {
     company: a.company ?? 'Unnamed company',
-    sentences: tell(trusted, a.accounts, ask),
+    fileNote: a.note,
+    sentences: tell(trusted, a.accounts, years, ask),
     latest: latestOf(trusted.at(-1)),
     years,
     undatedEvents: events.filter((f) => eventYear(f) === null).map(toEvent),
@@ -79,12 +81,16 @@ function figuresOf({ chosen }: YearAccounts, doubt: YearDoubt | undefined): Year
   const { unit, revenue, profit } = chosen.accounts!
   const likely = doubt?.kind === 'likely-unit' ? doubt : null
   return {
-    filedRevenue: formatFiled(revenue.filed, unit),
-    filedProfit: formatFiled(profit.filed, unit),
+    revenue: likely ? formatFiled(revenue.filed, unit) : formatInr(revenue.inr),
+    profit: likely ? formatFiled(profit.filed, unit) : formatProfit(profit.inr),
     revenueInr: revenue.inr,
     profitInr: profit.inr,
-    likelyRevenueInr: likely?.revenueInr ?? null,
-    likelyProfitInr: likely?.profitInr ?? null,
+    likely: likely && {
+      revenue: formatInr(likely.revenueInr),
+      profit: formatProfit(likely.profitInr),
+      revenueInr: likely.revenueInr,
+      profitInr: likely.profitInr,
+    },
   }
 }
 
@@ -130,12 +136,12 @@ function latestOf(accounts: YearAccounts | undefined): Story['latest'] {
   return {
     label: yearLabel(accounts.year),
     revenue: formatInr(revenue.inr),
-    profit: formatInr(profit.inr),
+    profit: formatProfit(profit.inr),
     margin: margin === null ? null : `${margin < 0 ? '−' : ''}${Math.abs(margin).toLocaleString('en-IN', { maximumFractionDigits: 1 })}%`,
   }
 }
 
-function tell(trusted: YearAccounts[], all: YearAccounts[], ask: Finding[]): string[] {
+function tell(trusted: YearAccounts[], all: YearAccounts[], years: StoryYear[], ask: Finding[]): string[] {
   const sentences: string[] = []
   const first = trusted[0]
   const last = trusted.at(-1)
@@ -146,20 +152,21 @@ function tell(trusted: YearAccounts[], all: YearAccounts[], ask: Finding[]): str
         : "This file has no accounts we can read, so we can't show revenue or profit.",
     )
   } else {
-    const start = first.chosen.accounts!
-    const end = last.chosen.accounts!
-    const [from, to] = [start.revenue.inr, end.revenue.inr]
-    const verb = to > from ? 'grew' : to < from ? 'fell' : 'stayed level'
+    const from = first.chosen.accounts!.revenue.inr
+    const to = last.chosen.accounts!.revenue.inr
+    const start = `${formatInr(from)} in ${yearLabel(first.year)}`
+    const end = `${formatInr(to)} in ${yearLabel(last.year)}`
+    const breaks = interruptions(trusted, years)
+    const ends = first === last ? end : `${start} and ${end}`
     sentences.push(
-      first === last
-        ? `Revenue was ${formatInr(to)} in ${yearLabel(last.year)}.`
-        : from === to
-          ? `Revenue was ${formatInr(to)} in both ${yearLabel(first.year)} and ${yearLabel(last.year)}.`
-          : `Revenue ${verb} from ${formatInr(from)} in ${yearLabel(first.year)} to ${formatInr(to)} in ${yearLabel(last.year)}.`,
+      breaks.length > 0
+        ? `Revenue was ${ends}.`
+        : first === last || from === to
+          ? `Revenue was ${ends}.`
+          : `Revenue ${to > from ? 'grew' : 'fell'} from ${start} to ${end}.`,
     )
+    if (breaks.length > 0) sentences.push(breaks.join(' '))
     sentences.push(profitSentence(trusted))
-    if (all.at(-1) !== last)
-      sentences.push(`The ${yearLabel(all.at(-1)!.year)} figures are in doubt, so this stops at ${yearLabel(last.year)}.`)
   }
   sentences.push(
     ask.length > 0
@@ -167,6 +174,25 @@ function tell(trusted: YearAccounts[], all: YearAccounts[], ask: Finding[]): str
       : 'We found nothing in the filings to question.',
   )
   return sentences
+}
+
+/** Short sentences on whatever stops the first and last figures from telling the whole story. */
+function interruptions(trusted: YearAccounts[], years: StoryYear[]): string[] {
+  const grewOverall = trusted.at(-1)!.chosen.accounts!.revenue.inr > trusted[0]!.chosen.accounts!.revenue.inr
+  const fell = trusted.filter((now, i) => {
+    const before = trusted[i - 1]
+    return before?.year === now.year - 1 && now.chosen.accounts!.revenue.inr < before.chosen.accounts!.revenue.inr
+  })
+  const having = (...statuses: YearStatus[]) => years.filter((y) => statuses.includes(y.status)).map((y) => y.year)
+  const missing = having('missing')
+  const unreadable = having('unreadable')
+  const doubtful = having('likely-unit', 'unclear')
+  return [
+    ...(grewOverall && fell.length > 0 ? [`Revenue fell in ${yearRanges(fell.map((x) => x.year))}.`] : []),
+    ...(missing.length > 0 ? [`There are no accounts for ${yearRanges(missing)}.`] : []),
+    ...(unreadable.length > 0 ? [`The ${yearRanges(unreadable)} accounts can't be read.`] : []),
+    ...(doubtful.length > 0 ? [`The ${yearRanges(doubtful)} figures are in doubt.`] : []),
+  ]
 }
 
 function profitSentence(trusted: YearAccounts[]): string {

@@ -1,13 +1,15 @@
 import { formatDate, yearLabel } from '../../format/dates.ts'
-import { formatFiled } from '../../format/rupees.ts'
+import { formatInr } from '../../format/rupees.ts'
 import { groupBy } from '../groupBy.ts'
 import type { Filing, Finding, YearAccounts } from '../types.ts'
 
 const markedRevised = (f: Filing) =>
   typeof f.original.note === 'string' && /\b(revis|amend|restat)/i.test(f.original.note)
 
-const figures = (f: Filing) =>
-  `revenue ${formatFiled(f.accounts!.revenue.filed, f.accounts!.unit)}, profit ${formatFiled(f.accounts!.profit.filed, f.accounts!.unit)}`
+function figures(f: Filing): string {
+  const { revenue, profit } = f.accounts!
+  return `revenue ${formatInr(revenue.inr)}, ${profit.inr < 0 ? 'loss' : 'profit'} ${formatInr(Math.abs(profit.inr))}`
+}
 
 /** Picks one set of accounts per year and reports any year that had a choice. */
 export function chooseAccounts(filings: Filing[]): { accounts: YearAccounts[]; findings: Finding[] } {

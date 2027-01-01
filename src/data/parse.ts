@@ -1,4 +1,4 @@
-import type { Result } from './types.ts'
+import type { AppError, Result } from './types.ts'
 
 export const MAX_CHARACTERS = 1_000_000
 
@@ -8,16 +8,18 @@ export function parse(text: string): Result<unknown> {
   if (body.trim() === '')
     return fail('This file is empty', 'Choose a JSON file that contains a list of filings.')
   if (body.length > MAX_CHARACTERS)
-    return fail(
-      'This file is too long',
-      `It has ${body.length.toLocaleString('en-IN')} characters. The limit is ${MAX_CHARACTERS.toLocaleString('en-IN')}.`,
-    )
+    return { ok: false, error: tooLong() }
   try {
     return { ok: true, value: JSON.parse(body) }
   } catch (error) {
     return fail("This isn't valid JSON", `${whereItBroke(error, body)} Check the file and try again.`)
   }
 }
+
+export const tooLong = (): AppError => ({
+  title: 'This file is too long',
+  detail: `The limit is ${MAX_CHARACTERS.toLocaleString('en-IN')} characters.`,
+})
 
 function whereItBroke(error: unknown, body: string): string {
   const message = error instanceof Error ? error.message : ''

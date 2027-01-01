@@ -9,14 +9,14 @@ describe('unit mistakes it can place', () => {
     const story = storyOf(yearsOf({ 2018: 300, 2019: 400, 2020: 5, 2021: 600 }))
     const year = story.years[2]!
     expect(year.status).toBe('likely-unit')
-    expect(year.figures).toMatchObject({ filedRevenue: '₹5 lakh', revenueInr: 5e5, likelyRevenueInr: 5e7, likelyProfitInr: 5e6 })
+    expect(year.figures).toMatchObject({ revenue: '₹5 lakh', likely: { revenue: '₹5 crore', profit: '₹50 lakh' } })
     expect([year.revenueChange, story.years[3]!.revenueChange]).toEqual([null, null])
   })
 
   it('a year that is too large', () => {
     const rows = yearsOf({ 2018: 300, 2019: 400, 2020: 500, 2021: 600 })
     rows[4]!.unit = 'crores'
-    expect(storyOf(rows).years[2]!.figures!.likelyRevenueInr).toBe(5e7)
+    expect(storyOf(rows).years[2]!.figures!.likely!.revenueInr).toBe(5e7)
   })
 
   it('two wrong years in a row, when more years disagree with them', () => {
@@ -41,7 +41,7 @@ describe("unit doubts it can't settle", () => {
     const story = storyOf(yearsOf(revenues as Record<number, number>))
     const unclear = story.years.filter((y) => y.status === 'unclear')
     expect(unclear.map((y) => y.year)).toEqual(years)
-    expect(story.years.every((y) => !y.figures || y.figures.likelyRevenueInr === null)).toBe(true)
+    expect(story.years.every((y) => !y.figures?.likely)).toBe(true)
     expect(find(story, 'unit-slip')).toHaveLength(1)
     expect(find(story, 'unit-slip')[0]!.title).toMatch(/can't tell/)
   })

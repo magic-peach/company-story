@@ -2,7 +2,6 @@
 // Usage: npm run story -- [path to a filings file]
 import { readFileSync } from 'node:fs'
 import { formatDate } from '../src/format/dates.ts'
-import { formatInr } from '../src/format/rupees.ts'
 import { readStory } from '../src/data/pipeline.ts'
 
 const result = readStory(readFileSync(process.argv[2] ?? 'filings.json', 'utf8'))
@@ -17,9 +16,8 @@ console.log('\nYEAR BY YEAR')
 for (const y of story.years) {
   console.log(`\n${y.label} [${y.status}]`)
   if (y.figures) {
-    console.log(`  Filed: revenue ${y.figures.filedRevenue}, profit ${y.figures.filedProfit}`)
-    if (y.figures.likelyRevenueInr !== null)
-      console.log(`  Likely: revenue ${formatInr(y.figures.likelyRevenueInr)}, profit ${formatInr(y.figures.likelyProfitInr!)}`)
+    console.log(`  Filed: revenue ${y.figures.revenue}, profit ${y.figures.profit}`)
+    if (y.figures.likely) console.log(`  Likely: revenue ${y.figures.likely.revenue}, profit ${y.figures.likely.profit}`)
   }
   for (const line of [y.revenueChange, y.profitChange, y.noChangeReason]) if (line) console.log(`  ${line}`)
   for (const e of y.events) console.log(`  - ${e.iso ? formatDate(e.iso) : e.filedText}: ${e.text}${e.flagged ? ' [see questions]' : ''}`)

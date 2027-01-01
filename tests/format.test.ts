@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { profitChange, revenueChange } from '../src/data/summarise.ts'
 import { yearRanges } from '../src/format/dates.ts'
-import { formatFiled, formatInr, toInr } from '../src/format/rupees.ts'
+import { formatFiled, formatInr, formatProfit, toInr } from '../src/format/rupees.ts'
 
 it.each([
   [0, '₹0'],
@@ -12,9 +12,13 @@ it.each([
   [-2_260_000, '−₹22.6 lakh'],
 ])('formats %d as %s', (inr, text) => expect(formatInr(inr)).toBe(text))
 
-it('keeps filed numbers unrounded and converts without float noise', () => {
-  expect(formatFiled(1124.625, 'lakhs')).toBe('₹1,124.625 lakh')
+it('names losses and converts without float noise', () => {
+  expect([formatProfit(-310_000), formatProfit(410_000)]).toEqual(['₹3.1 lakh loss', '₹4.1 lakh'])
   expect(toInr(1124.6, 'lakhs')).toBe(112_460_000)
+})
+
+it('keeps the filed unit when asked to', () => {
+  expect([formatFiled(0.77, 'lakhs'), formatFiled(-0.5, 'crores'), formatFiled(891, 'rupees')]).toEqual(['₹0.77 lakh', '₹0.5 crore loss', '₹891'])
 })
 
 it('describes changes in words', () => {

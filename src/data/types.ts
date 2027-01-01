@@ -129,13 +129,13 @@ export type YearStatus =
   | 'no-accounts-expected'
 
 export interface YearFigures {
-  filedRevenue: string
-  filedProfit: string
+  /** The filed amounts, written the one readable way, or in the filed unit when that unit is in question. */
+  revenue: string
+  profit: string
   revenueInr: number
   profitInr: number
   /** Present only for a probable unit mistake. */
-  likelyRevenueInr: number | null
-  likelyProfitInr: number | null
+  likely: { revenue: string; profit: string; revenueInr: number; profitInr: number } | null
 }
 
 export interface StoryEvent {
@@ -161,6 +161,8 @@ export interface StoryYear {
 
 export interface Story {
   company: string
+  /** A note the file carries about itself, if any. */
+  fileNote: string | null
   sentences: string[]
   latest: { label: string; revenue: string; profit: string; margin: string | null } | null
   years: StoryYear[]

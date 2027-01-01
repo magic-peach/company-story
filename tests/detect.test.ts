@@ -58,8 +58,8 @@ describe('more than one set of accounts', () => {
 
   it('uses a later set marked revised and shows both', () => {
     const story = storyOf([...base(), { ...second, note: 'Revised' }])
-    expect(story.years[1]!.figures!.filedRevenue).toBe('₹130 lakh')
-    expect(find(story, 'revised-accounts')[0]!.filed).toMatch(/₹120 lakh.*₹130 lakh/)
+    expect(story.years[1]!.figures!.revenue).toBe('₹1.3 crore')
+    expect(find(story, 'revised-accounts')[0]!.filed).toMatch(/₹1\.2 crore.*₹1\.3 crore/)
     expect(statusOf(story)[2019]).toBe('filed')
   })
 
