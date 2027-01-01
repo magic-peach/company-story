@@ -36,6 +36,12 @@ it('writes money one way, and keeps exact values and units in the filing details
   expect(details('S1014')).toContainEqual({ label: 'Profit', value: '-3,10,000' })
 })
 
+it('notes the filing date once, in one sentence', () => {
+  expect(story.years.find((y) => y.year === 2019)!.notes).toEqual([
+    'The 2019-20 accounts were filed on 12 Jan 2021, later in the year than the others.',
+  ])
+})
+
 it('gives every year the right status', () => {
   expect(statusOf(story)).toEqual({
     2016: 'filed', 2017: 'filed', 2018: 'filed', 2019: 'filed', 2020: 'missing',

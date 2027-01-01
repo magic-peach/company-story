@@ -25,7 +25,12 @@ it('describes changes in words', () => {
   expect([[100, 155], [100, 92], [100, 250], [0, 5], [5, 0]].map(([a, b]) => revenueChange(a!, b!))).toEqual([
     'Revenue up 55%', 'Revenue down 8%', 'Revenue grew to 2.5 times the year before', 'Revenue started, at ₹5', 'Revenue fell to nothing',
   ])
-  expect(profitChange(-100, 200)).toBe('From a ₹100 loss to a ₹200 profit')
+  expect([[100, 200], [200, 100], [-100, -200], [-200, -100], [-100, 200], [200, -100], [0, 200], [-5, -5]].map(([a, b]) => profitChange(a!, b!))).toEqual([
+    'Profit rose from ₹100 to ₹200', 'Profit fell from ₹200 to ₹100',
+    'Loss grew from ₹100 to ₹200', 'Loss narrowed from ₹200 to ₹100',
+    'Went from a loss of ₹100 to a profit of ₹200', 'Went from a profit of ₹200 to a loss of ₹100',
+    'Went from break-even to a profit of ₹200', 'Loss unchanged',
+  ])
 })
 
 it('groups years', () => expect(yearRanges([2023, 2018, 2019, 2020, 2024])).toBe('2018-19 to 2020-21, 2023-24 and 2024-25'))

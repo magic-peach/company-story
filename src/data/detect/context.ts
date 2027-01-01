@@ -26,9 +26,9 @@ export function noteFilingTime(accounts: YearAccounts[]): Finding[] {
       severity: 3,
       years: [year],
       filingIds: [first.id],
-      title: `The ${yearLabel(year)} accounts were filed later in the year than the others`,
+      title: `The ${yearLabel(year)} accounts were filed on ${formatDate(first.date.iso!)}, later in the year than the others.`,
       filed: `Filed ${formatDate(first.date.iso!)}.`,
-      why: "It differs from this company's usual timing.",
+      why: '', // the title says it all
       handled: "Noted only. We haven't checked the deadline for that year.",
       question: null,
     }))

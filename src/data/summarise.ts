@@ -49,7 +49,7 @@ export function summarise(a: Analysis): Story {
         .filter((f) => eventYear(f) === year)
         .sort((x, y) => (x.date.iso ?? '9').localeCompare(y.date.iso ?? '9'))
         .map(toEvent),
-      notes: notes.filter((n) => n.years.includes(year)).map((n) => `${n.title}. ${n.why}`),
+      notes: notes.filter((n) => n.years.includes(year)).map((n) => [n.title, n.why].filter(Boolean).join('. ')),
     }
   })
 
@@ -121,12 +121,18 @@ export function revenueChange(from: number, to: number): string {
   return `Revenue ${to > from ? 'up' : 'down'} ${percent < 1 ? 'less than 1' : Math.round(percent)}%`
 }
 
-/** Percentages mislead when profit crosses zero, so profit is described in rupees. */
+/**
+ * Percentages mislead when profit crosses zero, so profit is described in rupees.
+ * No article comes before an amount: "a" or "an" would depend on how it's read aloud.
+ */
 export function profitChange(from: number, to: number): string {
-  const word = (value: number) =>
-    value < 0 ? `a ${formatInr(-value)} loss` : value === 0 ? 'break-even' : `a ${formatInr(value)} profit`
-  if (from === to) return 'Profit unchanged'
-  return `From ${word(from)} to ${word(to)}`
+  if (from === to) return from < 0 ? 'Loss unchanged' : 'Profit unchanged'
+  const range = `from ${formatInr(Math.abs(from))} to ${formatInr(Math.abs(to))}`
+  if (from > 0 && to > 0) return `Profit ${to > from ? 'rose' : 'fell'} ${range}`
+  if (from < 0 && to < 0) return `Loss ${to < from ? 'grew' : 'narrowed'} ${range}`
+  const name = (value: number) =>
+    value === 0 ? 'break-even' : `${value < 0 ? 'a loss' : 'a profit'} of ${formatInr(Math.abs(value))}`
+  return `Went from ${name(from)} to ${name(to)}`
 }
 
 function latestOf(accounts: YearAccounts | undefined): Story['latest'] {

@@ -20,6 +20,8 @@ it('writes the gap, the loss and the likely value as text in the charts', () => 
 
 it('never restates a doubtful filed figure in another unit', () => expect(text).not.toContain('₹77,000'))
 
+it('puts no article before an amount', () => expect(text).not.toMatch(/\ban? ₹/i))
+
 it('scales bars from the years we trust and stops a doubtful one at the edge', () => {
   const { bars } = placeBars(storyOf(yearsOf({ 2018: 300, 2019: 400, 2020: 50_000, 2021: 600 })).years, 'revenue')
   expect(bars.get(2021)).toEqual({ start: 0, size: 1, beyond: false })
