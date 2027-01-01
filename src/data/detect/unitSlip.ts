@@ -1,5 +1,5 @@
 import { yearLabel, yearRanges } from '../../format/dates.ts'
-import { formatFiled, formatInr, toInr } from '../../format/rupees.ts'
+import { formatFiled, formatInr, formatProfit, toInr } from '../../format/rupees.ts'
 import type { Finding, Unit, YearAccounts, YearDoubt } from '../types.ts'
 
 /** Revenue moving this many times over between two sets of accounts is a "break". */
@@ -124,7 +124,11 @@ function filedFigures(p: Point): string {
 function likelyFinding(run: Point[], before: Point, after: Point, unit: Unit): Finding {
   const years = run.map((p) => p.year)
   const label = yearRanges(years)
-  const likelyValues = run.map((p) => formatInr(inUnit(p, unit))).join(' and ')
+  const likely = run.map((p) => {
+    const profit = toInr(p.accounts.chosen.accounts!.profit.filed, unit)
+    const figures = `revenue ${formatInr(inUnit(p, unit))}, ${profit < 0 ? '' : 'profit '}${formatProfit(profit)}`
+    return run.length > 1 ? `${yearLabel(p.year)}: ${figures}` : figures
+  })
   return {
     rule: 'unit-slip',
     group: 'ask',
@@ -134,7 +138,7 @@ function likelyFinding(run: Point[], before: Point, after: Point, unit: Unit): F
     title: `The unit for ${label} looks wrong`,
     filed: `${run.map(filedFigures).join('. ')}.`,
     why: `Revenue was ${formatInr(before.revenue)} in ${yearLabel(before.year)} and ${formatInr(after.revenue)} in ${yearLabel(after.year)}. In ${unit}, ${label} would fit between them.`,
-    handled: `Kept the filed value and showed ${likelyValues} as the likely one. Left ${label} out of growth figures.`,
+    handled: `Kept the filed values and showed these as likely: ${likely.join('; ')}. Left ${label} out of growth figures.`,
     question: `Should the ${label} accounts be in ${unit}?`,
   }
 }

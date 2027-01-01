@@ -50,12 +50,20 @@ describe('single bad filings', () => {
     ['a unit named after an object method', { unit: 'constructor' }, /unit "constructor"/],
     ['impossible year', { financial_year: '2021-25' }, /financial year "2021-25"/],
     ['no ID', { id: '' }, /no ID/],
+    ['an impossible number', { revenue: 1e305 }, /too large to be real/],
+    ['a number only too large in its unit', { revenue: 1e12, unit: 'crores' }, /too large to be real in crores/],
   ])('sets aside %s and loads the rest', (_, change, reason) => {
     const story = storyOf(good.map((row, i) => (i === 2 ? { ...row, ...change } : row)))
     expect(story.setAside).toHaveLength(1)
     expect(story.setAside[0]!.position).toBe(3)
     expect(story.setAside[0]!.reasons.join()).toMatch(reason)
     expect(story.filings).toHaveLength(5)
+  })
+
+  it('sets aside endless nesting', () => {
+    const nested = `{"id":"D","form":"Other","x":${'['.repeat(50_000)}${']'.repeat(50_000)}}`
+    const result = readStory(toText([...good, 'HERE']).replace('"HERE"', nested))
+    expect(result.ok && result.value.setAside.map((s) => s.reasons[0])).toEqual(['it has lists inside lists too many levels deep'])
   })
 
   it('calls a year with unusable accounts unreadable, not missing', () => {

@@ -4,6 +4,7 @@ import { detectDates } from './detect/dates.ts'
 import { detectDuplicates } from './detect/duplicates.ts'
 import { detectEventOrder } from './detect/eventOrder.ts'
 import { detectMissingYears, expectedYears } from './detect/missingYears.ts'
+import { noteShareholders } from './detect/shareholders.ts'
 import { chooseAccounts } from './detect/revisions.ts'
 import { detectUnitSlips } from './detect/unitSlip.ts'
 import { detectMixedUnits } from './detect/units.ts'
@@ -45,6 +46,7 @@ export function readStory(text: string): Result<Story> {
         ...detectDates(filings),
         ...noteFilingTime(accounts),
         ...notePartYear(kept, accounts),
+        ...noteShareholders(kept),
       ],
     }),
   }

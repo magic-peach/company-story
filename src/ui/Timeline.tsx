@@ -10,7 +10,7 @@ export function Timeline({ story }: { story: Story }) {
       <h2 id="years">Year by year</h2>
       <p className="intro">
         Each year runs from April to March. Accounts and annual returns sit with the year they cover, and other events
-        with the year they were filed.
+        with the year they were filed. All dates are filing dates.
       </p>
       <LongList ordered limit={20} noun="years" className="timeline">
         {story.years.map((year) => (

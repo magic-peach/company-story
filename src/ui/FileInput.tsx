@@ -1,4 +1,5 @@
 import { type ChangeEvent, type FormEvent, useRef } from 'react'
+import sampleUrl from '../../filings.json?url&no-inline'
 import { MAX_CHARACTERS, tooLong } from '../data/parse.ts'
 import type { AppError } from '../data/types.ts'
 import { ErrorMessage } from './ErrorMessage.tsx'
@@ -39,7 +40,9 @@ export function FileInput({ error, showingOwn, onText, onError, onSample }: Prop
     <section id="your-file" aria-labelledby="your-file-title" className="your-file">
       <h2 id="your-file-title">Read your own file</h2>
       <p className="intro">
-        Use a JSON file laid out like this one. It's read only in your browser, and never uploaded or stored.
+        Your file needs the same layout as our sample.{' '}
+        <a href={sampleUrl} download="sample-filings.json">Download the sample file (JSON)</a> and replace its contents
+        with your own. Your file is read only in your browser, and never uploaded or stored.
       </p>
       {error && <ErrorMessage error={error} />}
       <div className="ways">

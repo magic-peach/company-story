@@ -213,7 +213,7 @@ function profitSentence(trusted: YearAccounts[]): string {
         ? `It broke even in ${inYear}`
         : `It made a profit of ${formatInr(profit)} in ${inYear}`
   return earlierLosses.length > 0
-    ? `${now}, after ${earlierLosses.length === 1 ? 'a loss' : 'losses'} in ${yearRanges(earlierLosses)}.`
+    ? `${now}, and filed ${earlierLosses.length === 1 ? 'a loss' : 'losses'} for ${yearRanges(earlierLosses)}.`
     : `${now}.`
 }
 

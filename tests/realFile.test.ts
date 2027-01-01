@@ -14,14 +14,14 @@ it('separates real doubts from tidying up', () => {
     'unit-slip', 'missing-accounts', 'event-order', 'missing-annual-returns', 'revised-accounts',
   ])
   expect(story.tidied.map((f) => f.rule)).toEqual(['duplicate', 'mixed-units', 'date-format'])
-  expect(story.notes.map((f) => f.rule)).toEqual(['filing-time', 'part-year'])
+  expect(story.notes.map((f) => f.rule)).toEqual(['revised-accounts', 'filing-time', 'part-year', 'shareholders'])
 })
 
 it("doesn't describe the growth as unbroken", () => {
   expect(story.sentences).toEqual([
     'Revenue was ₹18.4 lakh in 2016-17 and ₹11.25 crore in 2024-25.',
     'Revenue fell in 2019-20. There are no accounts for 2020-21. The 2023-24 figures are in doubt.',
-    'It made a profit of ₹1.02 crore in 2024-25, after losses in 2016-17 and 2019-20.',
+    'It made a profit of ₹1.02 crore in 2024-25, and filed losses for 2016-17 and 2019-20.',
     'The filings leave 5 questions to ask the company.',
   ])
 })
@@ -40,6 +40,12 @@ it('notes the filing date once, in one sentence', () => {
   expect(story.years.find((y) => y.year === 2019)!.notes).toEqual([
     'The 2019-20 accounts were filed on 12 Jan 2021, later in the year than the others.',
   ])
+})
+
+it("doesn't ask for a return that probably wasn't due", () => {
+  const returns = story.ask.find((f) => f.rule === 'missing-annual-returns')!
+  expect(returns.years).toEqual([2018, 2019, 2020, 2021, 2023])
+  expect(returns.handled).toContain("Left out 2024-25, because that return probably wasn't due when this file ends, on 30 Oct 2025.")
 })
 
 it('gives every year the right status', () => {

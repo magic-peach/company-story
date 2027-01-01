@@ -1,7 +1,24 @@
+import { toInr } from '../format/rupees.ts'
 import { readFinancialYear, readKind, readText, readUnit } from './read.ts'
 import type { RawFiling, Result, SetAside, ValidFile } from './types.ts'
 
 export const MAX_FILINGS = 2_000
+
+/** More than India's whole yearly output, in rupees, so no company's figure can be larger. */
+const LARGEST_NUMBER = 1e15
+const DEEPEST = 10
+
+/** Checks numbers and nesting. It never goes deeper than DEEPEST, so no file can exhaust it. */
+function extremes(value: unknown, depth = 0): 'deep' | 'large' | null {
+  if (typeof value === 'number') return Math.abs(value) > LARGEST_NUMBER ? 'large' : null
+  if (typeof value !== 'object' || value === null) return null
+  if (depth > DEEPEST) return 'deep'
+  for (const item of Object.values(value)) {
+    const found = extremes(item, depth + 1)
+    if (found) return found
+  }
+  return null
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -52,6 +69,9 @@ export function validate(value: unknown): Result<ValidFile> {
 
 function problemsWith(row: unknown): string[] {
   if (!isRecord(row)) return ["it isn't a filing record"]
+  const extreme = extremes(row)
+  if (extreme === 'deep') return ['it has lists inside lists too many levels deep']
+  if (extreme === 'large') return ['it has a number too large to be real']
   const reasons: string[] = []
   if (!readText(row.id)) reasons.push('it has no ID')
   const form = readText(row.form)
@@ -61,7 +81,10 @@ function problemsWith(row: unknown): string[] {
   if ((kind === 'accounts' || kind === 'annual-return') && readFinancialYear(row.financial_year) === null)
     reasons.push(`its financial year ${quote(row.financial_year)} can't be read`)
   if (kind === 'accounts') {
-    if (!readUnit(row.unit)) reasons.push(`its unit ${quote(row.unit)} isn't one we know`)
+    const unit = readUnit(row.unit)
+    if (unit && [row.revenue, row.profit].some((n) => typeof n === 'number' && Math.abs(toInr(n, unit)) > LARGEST_NUMBER))
+      reasons.push(`its figures are too large to be real in ${unit}`)
+    if (!unit) reasons.push(`its unit ${quote(row.unit)} isn't one we know`)
     for (const field of ['revenue', 'profit'] as const)
       if (typeof row[field] !== 'number' || !Number.isFinite(row[field]))
         reasons.push(`its ${field} ${quote(row[field])} isn't a number`)

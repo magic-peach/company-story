@@ -42,5 +42,9 @@ site: no server, no AI calls, and a visitor's own file never leaves their browse
 - A filing is never called late, because deadlines change from year to year. The page only says when a filing came later
   in the year than the others.
 - "Missing" means missing from the file. The page can't tell whether something was never filed.
+- An annual return isn't counted as missing if the file ends before about 29 November after that year, when it would
+  usually be due.
+- Loans are compared only when the lender and amount match, and even then they may be different loans.
+- Long lists and charts start shortened and say how many items are left out.
 - A date like 04/05/2019 is read day first, and raised as a question.
 - A file can have up to 1,000,000 characters and 2,000 filings.

@@ -84,6 +84,7 @@ export type Rule =
   | 'date-format'
   | 'filing-time'
   | 'part-year'
+  | 'shareholders'
 
 /** ask: a real doubt. tidied: harmless. note: context shown beside its year. */
 export type Group = 'ask' | 'tidied' | 'note'

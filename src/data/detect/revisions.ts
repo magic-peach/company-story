@@ -1,4 +1,4 @@
-import { formatDate, yearLabel } from '../../format/dates.ts'
+import { formatDate, joinWords, yearLabel } from '../../format/dates.ts'
 import { formatInr } from '../../format/rupees.ts'
 import { groupBy } from '../groupBy.ts'
 import type { Filing, Finding, YearAccounts } from '../types.ts'
@@ -9,6 +9,30 @@ const markedRevised = (f: Filing) =>
 function figures(f: Filing): string {
   const { revenue, profit } = f.accounts!
   return `revenue ${formatInr(revenue.inr)}, ${profit.inr < 0 ? 'loss' : 'profit'} ${formatInr(Math.abs(profit.inr))}`
+}
+
+/** "raised revenue by ₹10 lakh and cut profit by ₹1.7 lakh" */
+function whatChanged(from: Filing, to: Filing): string {
+  const [oldRevenue, newRevenue] = [from.accounts!.revenue.inr, to.accounts!.revenue.inr]
+  const [oldProfit, newProfit] = [from.accounts!.profit.inr, to.accounts!.profit.inr]
+  // Rounded to the paisa, because subtraction brings back floating-point noise.
+  const by = (a: number, b: number) => formatInr(Math.round(Math.abs(a - b) * 100) / 100)
+  const parts: string[] = []
+  if (newRevenue !== oldRevenue)
+    parts.push(`${newRevenue > oldRevenue ? 'raised' : 'cut'} revenue by ${by(newRevenue, oldRevenue)}`)
+  if (newProfit !== oldProfit) {
+    if (oldProfit >= 0 && newProfit >= 0)
+      parts.push(`${newProfit > oldProfit ? 'raised' : 'cut'} profit by ${by(newProfit, oldProfit)}`)
+    else if (oldProfit <= 0 && newProfit <= 0)
+      parts.push(`${newProfit < oldProfit ? 'increased' : 'reduced'} the loss by ${by(newProfit, oldProfit)}`)
+    else
+      parts.push(
+        newProfit < 0
+          ? `turned a profit of ${formatInr(oldProfit)} into a loss of ${formatInr(-newProfit)}`
+          : `turned a loss of ${formatInr(-oldProfit)} into a profit of ${formatInr(newProfit)}`,
+      )
+  }
+  return joinWords(parts)
 }
 
 /** Picks one set of accounts per year and reports any year that had a choice. */
@@ -52,7 +76,7 @@ export function chooseAccounts(filings: Filing[]): { accounts: YearAccounts[]; f
       why: same
         ? 'The figures match, so nothing changes.'
         : certain
-          ? 'The later set is marked as a revision, but the file gives no reason for the change.'
+          ? `The revision ${whatChanged(others.at(-1)!, chosen)}. The file gives no reason.`
           : "Nothing in the file settles which set is final.",
       handled: same
         ? `Used ${chosen.id}.`
@@ -61,6 +85,19 @@ export function chooseAccounts(filings: Filing[]): { accounts: YearAccounts[]; f
           : `Showed ${chosen.id}, marked the year as unclear and left it out of growth figures.`,
       question: same ? null : certain ? `Why were the ${label} accounts revised?` : `Which ${label} accounts are final?`,
     })
+    if (certain && !same)
+      findings.push({
+        rule: 'revised-accounts',
+        group: 'note',
+        severity: 3,
+        years: [year],
+        filingIds: [chosen.id],
+        title: `These are the revised figures, filed on ${formatDate(chosen.date.iso!)}.`,
+        filed: '',
+        why: '',
+        handled: '',
+        question: null,
+      })
   }
   return { accounts, findings }
 }

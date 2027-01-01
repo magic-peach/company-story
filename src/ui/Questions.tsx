@@ -1,7 +1,7 @@
 import type { Finding } from '../data/types.ts'
+import { LongList } from './LongList.tsx'
 import { LongText } from './LongText.tsx'
 
-/** Never shortened: other parts of the page link to these by number. */
 export function Questions({ ask }: { ask: Finding[] }) {
   return (
     <section aria-labelledby="ask">
@@ -11,7 +11,7 @@ export function Questions({ ask }: { ask: Finding[] }) {
       ) : (
         <>
           <p className="intro">The most serious come first. We haven't changed any filed value.</p>
-          <ol className="questions">
+          <LongList ordered limit={10} noun="questions" className="questions" idPrefix="question-">
             {ask.map((finding, i) => (
               <li key={i} id={`question-${i + 1}`} tabIndex={-1}>
                 <h3><LongText>{finding.question ?? finding.title}</LongText></h3>
@@ -22,7 +22,7 @@ export function Questions({ ask }: { ask: Finding[] }) {
                 </dl>
               </li>
             ))}
-          </ol>
+          </LongList>
         </>
       )}
     </section>

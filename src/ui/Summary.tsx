@@ -13,8 +13,11 @@ export function Summary({ story, headingRef }: { story: Story; headingRef: Ref<H
           <LongText limit={120}>{story.company}</LongText>
         </h1>
         <p className="lead">
-          {story.sentences.map((sentence) => (
-            <span key={sentence} className="sentence"><Text>{sentence}</Text></span>
+          {story.sentences.map((sentence, i) => (
+            <span key={sentence} className="sentence">
+              {/* The last sentence is always the one about questions. */}
+              {i === story.sentences.length - 1 && story.ask.length > 0 ? <a href="#ask">{sentence}</a> : <Text>{sentence}</Text>}
+            </span>
           ))}
         </p>
         <p className="aside">

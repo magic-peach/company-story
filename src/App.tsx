@@ -24,7 +24,13 @@ export function App() {
   }, [story])
 
   function open(text: string) {
-    const result = readStory(text)
+    let result: ReturnType<typeof readStory>
+    try {
+      result = readStory(text)
+    } catch {
+      // No known file gets here, but a reader should never be left without an answer.
+      return setError({ title: "This file couldn't be read", detail: 'Compare its layout with the sample file and try again.' })
+    }
     if (!result.ok) return setError(result.error)
     setError(null)
     show(result.value)

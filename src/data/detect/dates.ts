@@ -19,33 +19,37 @@ export function detectDates(all: Filing[]): Finding[] {
       handled: `Read as ${reformatted.map((f) => formatDate(f.date.iso!)).join('; ')}.`,
       question: null,
     })
-  for (const f of filings) {
-    if (f.date.kind === 'ambiguous')
-      findings.push({
-        rule: 'date-unclear',
-        group: 'ask',
-        severity: 2,
-        years: [],
-        filingIds: [f.id],
-        title: `The date on ${f.id} can be read two ways`,
-        filed: `${f.form}, filed ${f.filedText}.`,
-        why: `It could be ${formatDate(f.date.iso)} or ${formatDate(f.date.otherIso)}.`,
-        handled: `Placed at ${formatDate(f.date.iso)}, day first, as is usual in India.`,
-        question: `When was ${f.id} filed?`,
-      })
-    if (f.date.kind === 'unreadable')
-      findings.push({
-        rule: 'date-unclear',
-        group: 'ask',
-        severity: 2,
-        years: [],
-        filingIds: [f.id],
-        title: f.filedText ? `The date on ${f.id} can't be read` : `${f.id} has no date`,
-        filed: f.filedText ? `${f.form}, filed "${f.filedText}".` : `${f.form}, with no filing date.`,
-        why: "Without a date, we can't place it in order.",
-        handled: 'Kept the filing and listed it without a date.',
-        question: `When was ${f.id} filed?`,
-      })
+  const ambiguous = filings.flatMap((f) => (f.date.kind === 'ambiguous' ? [{ f, date: f.date }] : []))
+  if (ambiguous.length > 0) {
+    const one = ambiguous.length === 1
+    findings.push({
+      rule: 'date-unclear',
+      group: 'ask',
+      severity: 2,
+      years: [],
+      filingIds: [...new Set(ambiguous.map(({ f }) => f.id))],
+      title: one ? `The date on ${ambiguous[0]!.f.id} can be read two ways` : `${ambiguous.length.toLocaleString('en-IN')} dates can be read two ways`,
+      filed: `${ambiguous.map(({ f }) => `${f.id}: ${f.filedText}`).join('; ')}.`,
+      why: `${one ? 'It' : `The first`} could be ${formatDate(ambiguous[0]!.date.iso)} or ${formatDate(ambiguous[0]!.date.otherIso)}.`,
+      handled: `Read ${one ? 'it' : 'them'} day first, as is usual in India.`,
+      question: one ? `When was ${ambiguous[0]!.f.id} filed?` : `When were these ${ambiguous.length.toLocaleString('en-IN')} filings made?`,
+    })
+  }
+  const unreadable = filings.filter((f) => f.date.kind === 'unreadable')
+  if (unreadable.length > 0) {
+    const one = unreadable.length === 1
+    findings.push({
+      rule: 'date-unclear',
+      group: 'ask',
+      severity: 2,
+      years: [],
+      filingIds: [...new Set(unreadable.map((f) => f.id))],
+      title: one ? `${unreadable[0]!.id} has no date we can read` : `${unreadable.length.toLocaleString('en-IN')} filings have no date we can read`,
+      filed: `${unreadable.map((f) => `${f.id}: ${f.filedText || 'no date'}`).join('; ')}.`,
+      why: "Without a date, we can't place a filing in order.",
+      handled: `Kept ${one ? 'the filing and listed it' : 'the filings and listed them'} without a date.`,
+      question: one ? `When was ${unreadable[0]!.id} filed?` : `When were these ${unreadable.length.toLocaleString('en-IN')} filings made?`,
+    })
   }
   return findings
 }

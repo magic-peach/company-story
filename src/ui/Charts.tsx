@@ -1,11 +1,16 @@
-import type { CSSProperties } from 'react'
+import { type CSSProperties, useState } from 'react'
 import type { StoryYear } from '../data/types.ts'
 import { type Measure, placeBars } from './chartScale.ts'
+import { ShowAll } from './ShowAll.tsx'
+
+const LIMIT = 15
 
 /** Two charts with the same years in the same order. Every value is written out, so nothing needs hover. */
 export function Charts({ years }: { years: StoryYear[] }) {
-  const charted = years.filter((y) => y.status !== 'no-accounts-expected')
-  if (!charted.some((y) => y.figures)) return null
+  const [open, setOpen] = useState(false)
+  const all = years.filter((y) => y.status !== 'no-accounts-expected')
+  const charted = open ? all : all.slice(-LIMIT)
+  if (!all.some((y) => y.figures)) return null
   return (
     <section aria-labelledby="money">
       <h2 id="money">Revenue and profit</h2>
@@ -24,6 +29,9 @@ export function Charts({ years }: { years: StoryYear[] }) {
           <span className="swatch unclear" aria-hidden="true" />
           Filed figure we can't confirm
         </p>
+      )}
+      {all.length > LIMIT && (
+        <ShowAll which="latest" open={open} limit={LIMIT} total={all.length} noun="years" onToggle={() => setOpen(!open)} />
       )}
     </section>
   )

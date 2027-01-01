@@ -12,35 +12,44 @@ export function detectEventOrder(filings: Filing[]): Finding[] {
   return [...loans(filings, dated), ...beforeCompanyExisted(dated), ...beforeYearEnded(dated)]
 }
 
+/**
+ * Compares a repayment only with loans of the same amount from the same lender.
+ * Even then they may be different loans, and the dates are filing dates, so this
+ * raises a question and never states that something is wrong.
+ */
 function loans(all: Filing[], dated: Dated[]): Finding[] {
   const lenderOf = (f: Filing) => normalise(readText(f.original.lender) ?? '')
+  const startedBy = (loan: Filing, iso: string) => !isDated(loan) || loan.date.iso <= iso
   return dated
     .filter((f) => f.kind === 'loan-repaid')
     .flatMap((repaid): Finding[] => {
-      const registered = all.filter((f) => f.kind === 'loan-registered' && lenderOf(f) === lenderOf(repaid))
-      if (registered.some((f) => !isDated(f) || f.date.iso <= repaid.date.iso)) return []
+      const fromLender = all.filter((f) => f.kind === 'loan-registered' && lenderOf(f) === lenderOf(repaid))
+      const sameAmount = fromLender.filter((f) => f.original.amount_inr === repaid.original.amount_inr)
+      if (sameAmount.some((f) => startedBy(f, repaid.date.iso))) return []
       const lender = readText(repaid.original.lender) ?? 'an unnamed lender'
       const amount = repaid.original.amount_inr
-      const sum = typeof amount === 'number' ? ` of ${formatInr(amount)}` : ''
-      const first = registered.filter(isDated).sort((a, b) => a.date.iso.localeCompare(b.date.iso))[0]
-      if (!first)
+      const loan = `loan${typeof amount === 'number' ? ` of ${formatInr(amount)}` : ''} from ${lender}`
+      const repayment = `Repayment of a ${loan}, filed ${formatDate(repaid.date.iso)} (${repaid.id}).`
+      const later = sameAmount.filter(isDated).sort((a, b) => a.date.iso.localeCompare(b.date.iso))[0]
+      if (later)
         return [
-          finding(repaid, [repaid.id], {
-            title: 'A loan was repaid that this file never shows starting',
-            filed: `Repayment${sum} to ${lender}, dated ${formatDate(repaid.date.iso)}.`,
-            why: 'There is no loan from this lender in the file.',
-            handled: 'Showed the repayment as filed.',
-            question: `When was the ${lender} loan taken?`,
+          finding(repaid, [later.id, repaid.id], {
+            title: 'A loan repayment was filed before a loan of the same amount was registered',
+            filed: `${repayment} Registration of a ${loan}, filed ${formatDate(later.date.iso)} (${later.id}).`,
+            why: `These are filing dates, not loan dates. If both are about one loan, they're in the wrong order. They could also be two different loans.${possibleYear(repaid, dated, later.date.iso)}`,
+            handled: "Kept both dates as filed. We don't say whether any loan is still open.",
+            question: `Are the two ${lender} filings about the same loan, and when was it repaid?`,
           }),
         ]
-      const hint = possibleYear(repaid, dated, first.date.iso)
+      // An earlier loan of another amount may be what was part repaid. We can't tell, so we don't ask.
+      if (fromLender.some((f) => startedBy(f, repaid.date.iso))) return []
       return [
-        finding(repaid, [first.id, repaid.id], {
-          title: 'A loan is shown as repaid before it was registered',
-          filed: `${lender} loan registered ${formatDate(first.date.iso)} (${first.id}). Repayment${sum} dated ${formatDate(repaid.date.iso)} (${repaid.id}).`,
-          why: `A loan can't be repaid before it starts.${hint}`,
-          handled: "Kept both dates as filed. We don't say whether the loan is still open.",
-          question: `When was the ${lender} loan repaid?`,
+        finding(repaid, [repaid.id], {
+          title: 'A loan repayment has no matching loan in this file',
+          filed: repayment,
+          why: 'No loan of this amount from this lender was registered earlier in this file. Its registration may not be in the file.',
+          handled: 'Showed the repayment as filed.',
+          question: `Which loan does the ${lender} repayment belong to?`,
         }),
       ]
     })
@@ -73,7 +82,7 @@ function possibleYear(suspect: Dated, dated: Dated[], notBefore: string): string
     const iso = `${year}${monthDay}`
     if (iso >= before.iso && iso <= after.iso && iso >= notBefore) fits.push(String(year))
   }
-  const where = ` Its ID falls between ${before.id} (${formatDate(before.iso)}) and ${after.id} (${formatDate(after.iso)})`
+  const where = ` The ID ${suspect.id} falls between ${before.id} (${formatDate(before.iso)}) and ${after.id} (${formatDate(after.iso)})`
   return fits.length === 1
     ? `${where}, so ${fits[0]} may have been mistyped as ${suspect.date.iso.slice(0, 4)}. That is only a possibility.`
     : `${where}, so its date may be wrong.`
